@@ -1,4 +1,4 @@
-name: Export XcodeSystemResources
+name: Export XcodeSystemResources and Device Models
 
 on:
   workflow_dispatch:
@@ -7,22 +7,41 @@ jobs:
   export-pkg:
     runs-on: macos-26
     steps:
-      - name: Locate Xcode and XcodeSystemResources.pkg
+      - name: Locate Xcode and inspect assets
         run: |
           ls -la /Applications/Xcode*.app
           xcodebuild -version
           XCODE_PATH=$(xcode-select -p | sed 's|/Contents/Developer||')
           echo "XCODE_PATH=$XCODE_PATH" >> $GITHUB_ENV
           ls -lh "$XCODE_PATH/Contents/Resources/Packages/XcodeSystemResources.pkg"
+          find "$XCODE_PATH" \( -name "V68.usdz" -o -iname "*DeviceKit*" \) -maxdepth 8
 
-      - name: Copy package to staging directory
+      - name: Copy package and DeviceKit / V68.usdz models to staging
         run: |
-          mkdir -p staging
+          mkdir -p staging/devicemodels
           cp "$XCODE_PATH/Contents/Resources/Packages/XcodeSystemResources.pkg" staging/
 
-      - name: Upload XcodeSystemResources.pkg artifact
+          # Copy V68.usdz and any DeviceKit / .usdz model bundles into staging/devicemodels
+          find "$XCODE_PATH" \( -name "V68.usdz" -o -iname "*DeviceKit*" -o -name "*.usdz" \) -exec cp -R {} staging/devicemodels/ \;
+
+          # Also place V68.usdz directly at the root of devicemodels if it was nested inside a bundle
+          V68_FOUND=$(find staging/devicemodels -name "V68.usdz" | head -n 1)
+          if [ -n "$V68_FOUND" ] && [ ! -f "staging/devicemodels/V68.usdz" ]; then
+            cp "$V68_FOUND" staging/devicemodels/V68.usdz
+          fi
+
+          ls -lh staging/
+          ls -lh staging/devicemodels/
+
+      - name: Archive staging directory (preserves bundle symlinks)
+        run: |
+          tar -czf xcode-sim-assets.tar.gz -C staging .
+          ls -lh xcode-sim-assets.tar.gz
+
+      - name: Upload xcode-sim-assets artifact
         uses: actions/upload-artifact@v4
         with:
           name: xcode-system-resources
-          path: staging/XcodeSystemResources.pkg
+          path: xcode-sim-assets.tar.gz
           retention-days: 1
+          if-no-files-found: error
