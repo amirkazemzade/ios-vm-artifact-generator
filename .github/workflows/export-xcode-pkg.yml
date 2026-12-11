@@ -1,4 +1,4 @@
-name: Export XcodeSystemResources and Device Models
+name: Export XcodeSystemResources and DeviceKit Models
 
 on:
   workflow_dispatch:
@@ -7,38 +7,29 @@ jobs:
   export-pkg:
     runs-on: macos-26
     steps:
-      - name: Locate Xcode and inspect assets
+      - name: Locate Xcode and inspect DeviceKit plugin
         run: |
           ls -la /Applications/Xcode*.app
           xcodebuild -version
           XCODE_PATH=$(xcode-select -p | sed 's|/Contents/Developer||')
           echo "XCODE_PATH=$XCODE_PATH" >> $GITHUB_ENV
-          ls -lh "$XCODE_PATH/Contents/Resources/Packages/XcodeSystemResources.pkg"
-          find "$XCODE_PATH" \( -name "V68.usdz" -o -iname "*DeviceKit*" \) -maxdepth 8
+          PLUGIN_RES="Contents/SharedFrameworks/DeviceKit.framework/Versions/A/PlugIns/CoreDevicePopDeviceKitExtension.devicekitplugin/Contents/Resources"
+          ls -lh "$XCODE_PATH/$PLUGIN_RES"
 
-      - name: Copy package and DeviceKit / V68.usdz models to staging
+      - name: Stage XcodeSystemResources.pkg and DeviceKit plugin resources
         run: |
-          mkdir -p staging/devicemodels
+          PLUGIN_RES="Contents/SharedFrameworks/DeviceKit.framework/Versions/A/PlugIns/CoreDevicePopDeviceKitExtension.devicekitplugin/Contents/Resources"
+          mkdir -p "staging/$PLUGIN_RES"
           cp "$XCODE_PATH/Contents/Resources/Packages/XcodeSystemResources.pkg" staging/
+          cp -R "$XCODE_PATH/$PLUGIN_RES/"* "staging/$PLUGIN_RES/"
+          ls -lh "staging/$PLUGIN_RES"
 
-          # Copy V68.usdz and any DeviceKit / .usdz model bundles into staging/devicemodels
-          find "$XCODE_PATH" \( -name "V68.usdz" -o -iname "*DeviceKit*" -o -name "*.usdz" \) -exec cp -R {} staging/devicemodels/ \;
-
-          # Also place V68.usdz directly at the root of devicemodels if it was nested inside a bundle
-          V68_FOUND=$(find staging/devicemodels -name "V68.usdz" | head -n 1)
-          if [ -n "$V68_FOUND" ] && [ ! -f "staging/devicemodels/V68.usdz" ]; then
-            cp "$V68_FOUND" staging/devicemodels/V68.usdz
-          fi
-
-          ls -lh staging/
-          ls -lh staging/devicemodels/
-
-      - name: Archive staging directory (preserves bundle symlinks)
+      - name: Archive staging directory
         run: |
           tar -czf xcode-sim-assets.tar.gz -C staging .
           ls -lh xcode-sim-assets.tar.gz
 
-      - name: Upload xcode-sim-assets artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: xcode-system-resources
