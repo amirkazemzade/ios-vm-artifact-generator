@@ -1,0 +1,28 @@
+name: Export XcodeSystemResources
+
+on:
+  workflow_dispatch:
+
+jobs:
+  export-pkg:
+    runs-on: macos-26
+    steps:
+      - name: Locate Xcode and XcodeSystemResources.pkg
+        run: |
+          ls -la /Applications/Xcode*.app
+          xcodebuild -version
+          XCODE_PATH=$(xcode-select -p | sed 's|/Contents/Developer||')
+          echo "XCODE_PATH=$XCODE_PATH" >> $GITHUB_ENV
+          ls -lh "$XCODE_PATH/Contents/Resources/Packages/XcodeSystemResources.pkg"
+
+      - name: Copy package to staging directory
+        run: |
+          mkdir -p staging
+          cp "$XCODE_PATH/Contents/Resources/Packages/XcodeSystemResources.pkg" staging/
+
+      - name: Upload XcodeSystemResources.pkg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcode-system-resources
+          path: staging/XcodeSystemResources.pkg
+          retention-days: 1
