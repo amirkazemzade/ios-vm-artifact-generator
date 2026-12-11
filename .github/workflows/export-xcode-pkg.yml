@@ -7,14 +7,19 @@ jobs:
   export-pkg:
     runs-on: macos-26
     steps:
-      - name: Locate Xcode and inspect DeviceKit plugin
+      - name: Select Xcode 27 and inspect DeviceKit plugin
         run: |
           ls -la /Applications/Xcode*.app
+          XCODE_27=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$XCODE_27" ]; then
+            echo "ERROR: No Xcode_27*.app found on macos-26. Available Xcodes listed above."
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_27/Contents/Developer"
           xcodebuild -version
-          XCODE_PATH=$(xcode-select -p | sed 's|/Contents/Developer||')
-          echo "XCODE_PATH=$XCODE_PATH" >> $GITHUB_ENV
+          echo "XCODE_PATH=$XCODE_27" >> $GITHUB_ENV
           PLUGIN_RES="Contents/SharedFrameworks/DeviceKit.framework/Versions/A/PlugIns/CoreDevicePopDeviceKitExtension.devicekitplugin/Contents/Resources"
-          ls -lh "$XCODE_PATH/$PLUGIN_RES"
+          ls -lh "$XCODE_27/$PLUGIN_RES"
 
       - name: Stage XcodeSystemResources.pkg and DeviceKit plugin resources
         run: |
