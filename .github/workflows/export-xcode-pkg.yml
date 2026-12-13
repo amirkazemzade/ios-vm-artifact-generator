@@ -5,7 +5,7 @@ on:
 
 jobs:
   export-pkg:
-    runs-on: macos-27
+    runs-on: macos-latest
     steps:
       - name: Locate Xcode 27 and inspect DeviceKit plugin
         run: |
